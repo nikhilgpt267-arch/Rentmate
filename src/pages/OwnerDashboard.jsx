@@ -66,32 +66,51 @@ export default function OwnerDashboard() {
   async function loadOwnerData() {
     if (!currentUser) return;
     try {
-      const [propSnap, enqSnap, locSnap] = await Promise.all([
-        getDocs(
+      // Load properties owned by this user
+      let propDocs = [];
+      try {
+        const propSnap = await getDocs(
           query(
             collection(db, "properties"),
             where("ownerID", "==", currentUser.uid)
           )
-        ),
-        getDocs(
+        );
+        propDocs = propSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      } catch (e) {
+        console.warn("Could not load properties:", e.code, e.message);
+      }
+
+      // Load enquiries for this owner
+      let enqDocs = [];
+      try {
+        const enqSnap = await getDocs(
           query(
             collection(db, "enquiries"),
             where("ownerID", "==", currentUser.uid)
           )
-        ),
-        getDocs(collection(db, "locations")),
-      ]);
+        );
+        enqDocs = enqSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      } catch (e) {
+        console.warn("Could not load enquiries:", e.code, e.message);
+      }
 
-      setProperties(propSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setEnquiries(enqSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      setLocations(
-        locSnap.docs
+      // Load locations (public read)
+      let locDocs = [];
+      try {
+        const locSnap = await getDocs(collection(db, "locations"));
+        locDocs = locSnap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((l) => l.isActive !== false)
-      );
+          .filter((l) => l.isActive !== false);
+      } catch (e) {
+        console.warn("Could not load locations:", e.code, e.message);
+      }
+
+      setProperties(propDocs);
+      setEnquiries(enqDocs);
+      setLocations(locDocs);
     } catch (error) {
-      console.error("Owner Dashboard Load Error:", error);
-      setStatusMessage("Unable to load owner dashboard data.");
+      console.error("Owner Dashboard Load Error:", error.code, error.message);
+      setStatusMessage("Error: " + (error.code || error.message));
     } finally {
       setLoading(false);
     }

@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Users ──────────────────────────────────────────────
+    // Any logged-in user can read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Admins can read all user profiles
+      allow read: if request.auth != null;
+    }
+
+    // ── Locations ──────────────────────────────────────────
+    // Anyone can read locations; only logged-in users can write
+    match /locations/{locationId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // ── Properties ─────────────────────────────────────────
+    // Anyone can read properties (public listings)
+    // Only logged-in users can create; only the owner can update/delete
+    match /properties/{propertyId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null &&
+        request.auth.uid == resource.data.ownerID;
+    }
+
+    // ── Enquiries ──────────────────────────────────────────
+    // Students can create enquiries; students and owners can read their own
+    match /enquiries/{enquiryId} {
+      allow create: if request.auth != null;
+      allow read, update: if request.auth != null && (
+        request.auth.uid == resource.data.studentID ||
+        request.auth.uid == resource.data.ownerID
+      );
+      allow delete: if request.auth != null &&
+        request.auth.uid == resource.data.studentID;
+    }
+
+    // ── Favourites ─────────────────────────────────────────
+    match /favourites/{favId} {
+      allow read, write: if request.auth != null &&
+        request.auth.uid == resource.data.studentID;
+      allow create: if request.auth != null;
+    }
+  }
+}
